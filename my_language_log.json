@@ -5,7 +5,16 @@
         "meaning": "sleep",
         "thai": "นอน",
         "romanization": "non",
-        "fails": 0
+        "fails": 0,
+        "sentences": [
+            {
+                "tp_s": "lape",
+                "th_s": "นอน",
+                "breakdown": "Fixed Entry",
+                "english": "Original Word"
+            }
+        ],
+        "timestamp": "2026-01-20 19:39"
     },
     {
         "toki_pona": "toki",
@@ -40,9 +49,10 @@
                 "tp_s": "sina toki e seme?",
                 "th_s": "คุณพูดว่าอะไร",
                 "breakdown": "คุณ (you) + พูด (speak) + ว่า (that/word) + อะไร (what)",
-                "english": "คุณ (you) + พูด (speak) + ว่า (that/word) + อะไร (what)"
+                "english": "What are you saying?"
             }
         ],
-        "fails": 0
+        "fails": 0,
+        "timestamp": "2026-01-20 19:39"
     }
 ]

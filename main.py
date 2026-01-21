@@ -2,45 +2,107 @@ import json
 import os
 import random
 import time
+from datetime import datetime
+import sounddevice as sd
+from scipy.io.wavfile import write
 from gtts import gTTS
 import pygame
+import shutil
 
-# 1. Initialize the "Stereo System"
+# Initialize Speaker
 pygame.mixer.init()
-
 DATA_FILE = "my_language_log.json"
 
-# 2. Basic Functions (The "Warehouse" handlers)
 def load_data():
     if os.path.exists(DATA_FILE):
         with open(DATA_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
+            data = json.load(f)
+        # Auto-fix: Ensure every entry has a timestamp and sentences list
+        for entry in data:
+            if 'timestamp' not in entry:
+                entry['timestamp'] = datetime.now().strftime("%Y-%m-%d %H:%M")
+            if 'sentences' not in entry:
+                entry['sentences'] = []
+        return data
     return []
 
 def save_data(data):
+    if os.path.exists(DATA_FILE):
+        shutil.copy(DATA_FILE, "my_language_log_backup.json")
     with open(DATA_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=4)
 
-# 3. The Voice Function
 def speak_thai(text):
-    """Turns Thai text into sound and plays it."""
     try:
         tts = gTTS(text=text, lang='th')
         tts.save("temp_voice.mp3")
         pygame.mixer.music.load("temp_voice.mp3")
         pygame.mixer.music.play()
-        while pygame.mixer.music.get_busy():
-            time.sleep(0.1)
-        pygame.mixer.music.unload() 
-    except Exception as e:
-        print(f"🔊 Voice Error: {e}")
+        while pygame.mixer.music.get_busy(): time.sleep(0.1)
+        pygame.mixer.music.unload()
+    except Exception as e: print(f"🔊 Voice Error: {e}")
 
-# 4. Adding words with 5 sentences
-def add_entry():
-    tp_word = input("\n[Main Word] Toki Pona: ")
-    th_word = input("[Main Word] Thai Script: ")
-    rom = input("[Main Word] Romanization: ")
+# --- AUDIO RECORDING TOOLS ---
+def record_user(filename="user_attempt.wav", duration=4):
+    fs = 44100  
+    print(f"🎤 RECORDING... (Speak for {duration}s)")
+    myrecording = sd.rec(int(duration * fs), samplerate=fs, channels=1)
+    sd.wait()  
+    write(filename, fs, myrecording)
+    print("✅ Recording stopped.")
+
+def play_recorded_audio(filename="user_attempt.wav"):
+    pygame.mixer.music.load(filename)
+    pygame.mixer.music.play()
+    while pygame.mixer.music.get_busy(): time.sleep(0.1)
+    pygame.mixer.music.unload()
+
+# --- THE ELITE QUIZ (Added back in!) ---
+def run_quiz():
+    data = load_data()
+    if not data: return print("Empty log!")
     
+    word_entry = random.choice(data)
+    # Check if sentences exist for this word
+    if not word_entry.get('sentences'):
+        return print(f"No sentences for '{word_entry['toki_pona']}'. Use Option 5 to add some!")
+
+    s = random.choice(word_entry['sentences'])
+
+    print(f"\n--- ELITE SENTENCE QUIZ ---")
+    print(f"English Meaning: {s['english']}")
+    
+    # 1. TP Check
+    tp_guess = input("Write in Toki Pona: ").strip()
+    if tp_guess.lower() == s['tp_s'].lower():
+        print("✅ TP Correct!")
+    else:
+        print(f"❌ TP differs. Expected: {s['tp_s']}")
+
+    # 2. Thai Check
+    th_guess = input("Write in Thai Script: ").strip()
+    if th_guess == s['th_s']:
+        print("✅ Thai Script Correct!")
+    else:
+        print(f"❌ Thai differs. Expected: {s['th_s']}")
+
+    # 3. Pronunciation Training
+    print("\n--- PRONUNCIATION ---")
+    speak_thai(s['th_s'])
+    input("Press Enter to Record...")
+    record_user()
+    
+    print("Playing: Your Voice -> Native Voice")
+    play_recorded_audio()
+    speak_thai(s['th_s'])
+    
+    print(f"\nBreakdown: {s['breakdown']}")
+
+# --- MANAGEMENT TOOLS ---
+def add_entry():
+    tp_word = input("\n[Word] Toki Pona: ")
+    th_word = input("[Word] Thai Script: ")
+    rom = input("[Word] Romanization: ")
     sentences = []
     print(f"\n--- Enter 5 Sentences for '{tp_word}' ---")
     for i in range(1, 6):
@@ -49,68 +111,65 @@ def add_entry():
         th_s = input("  Thai Script: ")
         breakdown = input("  Breakdown: ")
         eng = input("  English Meaning: ")
-        
-        sentences.append({
-            "tp_s": tp_s,
-            "th_s": th_s,
-            "breakdown": breakdown,
-            "english": eng
-        })
-
+        sentences.append({"tp_s": tp_s, "th_s": th_s, "breakdown": breakdown, "english": eng})
+    
     data = load_data()
     data.append({
-        "toki_pona": tp_word,
-        "thai": th_word,
-        "romanization": rom,
-        "sentences": sentences,
-        "fails": 0
+        "toki_pona": tp_word, 
+        "thai": th_word, 
+        "romanization": rom, 
+        "sentences": sentences, 
+        "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M")
     })
     save_data(data)
-    print("\n✅ Saved! Listening to main word...")
     speak_thai(th_word)
 
-# 5. The Quiz
-def run_quiz():
+def edit_entry():
     data = load_data()
-    if not data: return print("Empty log!")
+    word_to_find = input("\nWord to edit: ").strip().lower()
+    for entry in data:
+        if entry['toki_pona'].lower() == word_to_find:
+            mode = input("1. Main Word | 2. Sentences: ")
+            if mode == '1':
+                entry['thai'] = input(f"New Thai [{entry['thai']}]: ") or entry['thai']
+            elif mode == '2':
+                for i, s in enumerate(entry['sentences']):
+                    if input(f"Edit Sentence {i+1} ({s['tp_s']})? (y/n): ") == 'y':
+                        s['tp_s'] = input("New TP: ") or s['tp_s']
+                        s['th_s'] = input("New TH: ") or s['th_s']
+                        s['english'] = input("New EN: ") or s['english']
+            save_data(data)
+            print("✅ Updated!")
+            return
+    print("❌ Word not found.")
 
-    target = random.choice(data)
-    print(f"\n--- QUIZ ---")
-    print(f"THAI: {target['thai']} ({target['romanization']})")
-    speak_thai(target['thai'])
-    
-    guess = input("What is this in Toki Pona? ").lower().strip()
-    
-    if guess == target['toki_pona'].lower():
-        print("\n✨ PONA! Now let's study the 5 sentences:")
-        for s in target.get('sentences', []):
-            print(f"\nTP: {s['tp_s']}")
-            print(f"TH: {s['th_s']}")
-            print(f"BREAKDOWN: {s['breakdown']}")
-            print(f"ENGLISH: {s['english']}")
-            speak_thai(s['th_s'])
-            time.sleep(0.5) 
-    else:
-        print(f"❌ PAKALA! The word was: {target['toki_pona']}")
-        target['fails'] = target.get('fails', 0) + 1
-        save_data(data)
+def view_log():
+    data = load_data()
+    for entry in data:
+        print(f"\n{entry['toki_pona'].upper()} | Learnt: {entry.get('timestamp')}")
+        for s in entry.get('sentences', []):
+            print(f"  - {s['tp_s']} -> {s['th_s']} ({s['english']})")
 
-# 6. The "Ignition" (The part that was missing!)
+def show_glossary():
+    data = load_data()
+    print(f"\n{'DATE':<12} | {'TOKI PONA':<12} | {'THAI'}")
+    print("-" * 45)
+    for entry in data:
+        date = entry.get('timestamp', 'N/A').split(' ')[0]
+        print(f"{date:<12} | {entry['toki_pona']:<12} | {entry['thai']}")
+
+# --- MAIN LOOP ---
 def main():
     while True:
-        print("\n--- MENU ---")
-        print("1. Add Word (5 Sentences)")
-        print("2. Take Quiz")
-        print("3. Exit")
-        choice = input("Choice: ")
-        
-        if choice == '1':
-            add_entry()
-        elif choice == '2':
-            run_quiz()
-        elif choice == '3':
-            print("Tawa pona! (Goodbye!)")
-            break
+        print("\n" + "="*40)
+        print("1. Add | 2. Quiz | 3. Log | 4. Glossary | 5. Edit | 6. Exit")
+        choice = input("Select: ")
+        if choice == '1': add_entry()
+        elif choice == '2': run_quiz()
+        elif choice == '3': view_log()
+        elif choice == '4': show_glossary()
+        elif choice == '5': edit_entry()
+        elif choice == '6': break
 
 if __name__ == "__main__":
     main()
