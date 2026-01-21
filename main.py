@@ -8,6 +8,8 @@ from scipy.io.wavfile import write
 from gtts import gTTS
 import pygame
 import shutil
+import speech_recognition as sr
+
 
 # Initialize Speaker
 pygame.mixer.init()
@@ -63,40 +65,50 @@ def run_quiz():
     if not data: return print("Empty log!")
     
     word_entry = random.choice(data)
-    # Check if sentences exist for this word
-    if not word_entry.get('sentences'):
-        return print(f"No sentences for '{word_entry['toki_pona']}'. Use Option 5 to add some!")
-
+    if not word_entry.get('sentences'): return print("No sentences found.")
     s = random.choice(word_entry['sentences'])
 
-    print(f"\n--- ELITE SENTENCE QUIZ ---")
-    print(f"English Meaning: {s['english']}")
+    print(f"\n--- ELITE AUTO-GRADE QUIZ ---")
+    print(f"English: {s['english']}")
     
-    # 1. TP Check
-    tp_guess = input("Write in Toki Pona: ").strip()
-    if tp_guess.lower() == s['tp_s'].lower():
-        print("✅ TP Correct!")
-    else:
-        print(f"❌ TP differs. Expected: {s['tp_s']}")
-
-    # 2. Thai Check
-    th_guess = input("Write in Thai Script: ").strip()
-    if th_guess == s['th_s']:
-        print("✅ Thai Script Correct!")
-    else:
-        print(f"❌ Thai differs. Expected: {s['th_s']}")
-
-    # 3. Pronunciation Training
-    print("\n--- PRONUNCIATION ---")
-    speak_thai(s['th_s'])
-    input("Press Enter to Record...")
-    record_user()
-    
-    print("Playing: Your Voice -> Native Voice")
-    play_recorded_audio()
+    # 1. Native Audio
     speak_thai(s['th_s'])
     
-    print(f"\nBreakdown: {s['breakdown']}")
+    # 2. Record User
+    filename = f"rec_{word_entry['toki_pona']}_{datetime.now().strftime('%H%M%S')}.wav"
+    input("Press Enter to Record and get graded...")
+    record_user(filename)
+    
+    # 3. AI Comparison
+    print("\n🤖 AI is analyzing your pronunciation...")
+    recognizer = sr.Recognizer()
+    with sr.AudioFile(filename) as source:
+        audio = recognizer.record(source)
+        try:
+            # Tell the AI to listen specifically for Thai
+            user_text = recognizer.recognize_google(audio, language='th-TH')
+            print(f"AI heard: {user_text}")
+            
+            if user_text == s['th_s']:
+                score = 100
+                print("🏆 PERFECT! AI matched your voice to the text exactly!")
+            else:
+                # Basic similarity check
+                score = 50 # Partial credit for being understood
+                print(f"✅ AI understood you, but it wasn't a perfect match.")
+                print(f"Expected: {s['th_s']}")
+                
+        except sr.UnknownValueError:
+            score = 0
+            print("❌ AI could not understand your Thai. Try speaking clearer!")
+        except sr.RequestError:
+            score = 0
+            print("🌐 Connection error with AI grading.")
+
+    # 4. History Update
+    if 'history' not in word_entry: word_entry['history'] = []
+    word_entry['history'].append({"date": datetime.now().strftime("%Y-%m-%d"), "score": score})
+    save_data(data)
 
 # --- MANAGEMENT TOOLS ---
 def add_entry():
