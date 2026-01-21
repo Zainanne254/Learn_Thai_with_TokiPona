@@ -10,6 +10,8 @@ import pygame
 import shutil
 import speech_recognition as sr
 import numpy as np
+import tkinter as tk
+from tkinter import messagebox
 
 # Initialize Speaker
 pygame.mixer.init()
@@ -62,30 +64,58 @@ def save_data(data):
 
 # --- 3. MAIN FEATURES ---
 
+
 def view_log():
-    """Shows all sentences with an ID. Enter ID to play audio."""
     data = load_data()
     if not data: return print("Log is empty!")
 
-    all_sentences = []
-    print(f"\n{'ID' : <3} | {'TOKI PONA' : <15} | {'THAI SCRIPT'}")
-    print("-" * 55)
+    # 1. Create the Pop-up Window
+    root = tk.Tk()
+    root.title("Thai Language Lab - Speaker Log")
+    root.geometry("500x600")
+    root.configure(bg="#f0f0f0")
 
-    counter = 1
+    # 2. Add a Title Label
+    label = tk.Label(root, text="Click a 🔊 to hear the Thai pronunciation", 
+                     font=("Arial", 12, "bold"), bg="#f0f0f0", pady=10)
+    label.pack()
+
+    # 3. Create a Scrollable Frame (in case you have many words)
+    canvas = tk.Canvas(root, bg="#f0f0f0")
+    scrollbar = tk.Scrollbar(root, orient="vertical", command=canvas.yview)
+    scrollable_frame = tk.Frame(canvas, bg="#f0f0f0")
+
+    scrollable_frame.bind(
+        "<Configure>",
+        lambda e: canvas.configure(scrollregion=canvas.bbox("all"))
+    )
+
+    canvas.create_window((0, 0), window=scrollable_frame, anchor="nw")
+    canvas.configure(yscrollcommand=scrollbar.set)
+
+    # 4. Generate the "Speaker Buttons"
     for entry in data:
         for s in entry.get('sentences', []):
-            print(f"{counter:<3} | {s['tp_s']:<15} | {s['th_s']}")
-            all_sentences.append(s['th_s'])
-            counter += 1
+            row_frame = tk.Frame(scrollable_frame, bg="white", pady=5, padx=10, relief="groove", borderwidth=1)
+            row_frame.pack(fill="x", pady=2, padx=5)
 
-    choice = input("\nEnter ID to PLAY audio (or press Enter to go back): ")
-    if choice.isdigit():
-        idx = int(choice) - 1
-        if 0 <= idx < len(all_sentences):
-            print(f"🔊 Playing sentence #{choice}...")
-            speak_thai(all_sentences[idx])
-        else:
-            print("❌ Number not found.")
+            # The Speaker Button
+            # lambda is used so the function doesn't run immediately
+            btn = tk.Button(row_frame, text="🔊", font=("Arial", 14),
+                            command=lambda t=s['th_s']: speak_thai(t),
+                            bg="#e1e1e1", cursor="hand2")
+            btn.pack(side="left", padx=10)
+
+            # The Text
+            txt = tk.Label(row_frame, text=f"{s['tp_s']} \n {s['th_s']}", 
+                           font=("Arial", 10), bg="white", justify="left")
+            txt.pack(side="left")
+
+    canvas.pack(side="left", fill="both", expand=True)
+    scrollbar.pack(side="right", fill="y")
+
+    # Keep the window open
+    root.mainloop()
 
 def run_quiz():
     """The Elite Quiz: Records voice and uses AI to check pronunciation."""
