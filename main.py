@@ -1,10 +1,16 @@
 import json
 import os
 import random
-from datetime import datetime
+import time
+from gtts import gTTS
+import pygame
+
+# 1. Initialize the "Stereo System"
+pygame.mixer.init()
 
 DATA_FILE = "my_language_log.json"
 
+# 2. Basic Functions (The "Warehouse" handlers)
 def load_data():
     if os.path.exists(DATA_FILE):
         with open(DATA_FILE, "r", encoding="utf-8") as f:
@@ -15,64 +21,96 @@ def save_data(data):
     with open(DATA_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=4)
 
-def add_entry():
-    tp = input("Toki Pona word: ")
-    mean = input("English meaning: ")
-    th = input("Thai script: ")
-    rom = input("Thai Romanization/Pronunciation: ")
-    
-    entry = {
-        "date": datetime.now().strftime("%Y-%m-%d"),
-        "toki_pona": tp,
-        "meaning": mean,
-        "thai": th,
-        "romanization": rom,
-        "fails": 0  # New pocket to track mistakes!
-    }
-    
-    data = load_data()
-    data.append(entry)
-    save_data(data)
-    print("\n✅ Saved! Pona tawa sina!")
+# 3. The Voice Function
+def speak_thai(text):
+    """Turns Thai text into sound and plays it."""
+    try:
+        tts = gTTS(text=text, lang='th')
+        tts.save("temp_voice.mp3")
+        pygame.mixer.music.load("temp_voice.mp3")
+        pygame.mixer.music.play()
+        while pygame.mixer.music.get_busy():
+            time.sleep(0.1)
+        pygame.mixer.music.unload() 
+    except Exception as e:
+        print(f"🔊 Voice Error: {e}")
 
+# 4. Adding words with 5 sentences
+def add_entry():
+    tp_word = input("\n[Main Word] Toki Pona: ")
+    th_word = input("[Main Word] Thai Script: ")
+    rom = input("[Main Word] Romanization: ")
+    
+    sentences = []
+    print(f"\n--- Enter 5 Sentences for '{tp_word}' ---")
+    for i in range(1, 6):
+        print(f"\nSENTENCE {i}:")
+        tp_s = input("  Toki Pona: ")
+        th_s = input("  Thai Script: ")
+        breakdown = input("  Breakdown: ")
+        eng = input("  English Meaning: ")
+        
+        sentences.append({
+            "tp_s": tp_s,
+            "th_s": th_s,
+            "breakdown": breakdown,
+            "english": eng
+        })
+
+    data = load_data()
+    data.append({
+        "toki_pona": tp_word,
+        "thai": th_word,
+        "romanization": rom,
+        "sentences": sentences,
+        "fails": 0
+    })
+    save_data(data)
+    print("\n✅ Saved! Listening to main word...")
+    speak_thai(th_word)
+
+# 5. The Quiz
 def run_quiz():
     data = load_data()
-    if not data:
-        print("Log is empty! Add words first.")
-        return
+    if not data: return print("Empty log!")
 
-    # Pick a random word
     target = random.choice(data)
-    
     print(f"\n--- QUIZ ---")
-    print(f"Thai: {target['thai']} ({target['romanization']})")
-    guess = input("What is the Toki Pona word? ").lower().strip()
+    print(f"THAI: {target['thai']} ({target['romanization']})")
+    speak_thai(target['thai'])
     
-    if guess == target['toki_pona'].lower().strip():
-        print("✅ Pona! You got it.")
+    guess = input("What is this in Toki Pona? ").lower().strip()
+    
+    if guess == target['toki_pona'].lower():
+        print("\n✨ PONA! Now let's study the 5 sentences:")
+        for s in target.get('sentences', []):
+            print(f"\nTP: {s['tp_s']}")
+            print(f"TH: {s['th_s']}")
+            print(f"BREAKDOWN: {s['breakdown']}")
+            print(f"ENGLISH: {s['english']}")
+            speak_thai(s['th_s'])
+            time.sleep(0.5) 
     else:
-        print(f"❌ Pakala! It was '{target['toki_pona']}'.")
-        # Update the mistake log
-        target['fails'] += 1
+        print(f"❌ PAKALA! The word was: {target['toki_pona']}")
+        target['fails'] = target.get('fails', 0) + 1
         save_data(data)
-        print(f"Mistake logged. Total fails for this word: {target['fails']}")
 
-def view_log():
-    data = load_data()
-    print("\n--- YOUR LANGUAGE LOG ---")
-    # Sort by fails so you see what you struggle with most
-    for i in sorted(data, key=lambda x: x['fails'], reverse=True):
-        fail_marker = f" [! Fails: {i['fails']}]" if i['fails'] > 0 else ""
-        print(f"{i['toki_pona']} -> {i['thai']} ({i['romanization']}){fail_marker}")
-
+# 6. The "Ignition" (The part that was missing!)
 def main():
     while True:
-        print("\n1. Add Word  2. View Log  3. Quiz Me  4. Exit")
+        print("\n--- MENU ---")
+        print("1. Add Word (5 Sentences)")
+        print("2. Take Quiz")
+        print("3. Exit")
         choice = input("Choice: ")
-        if choice == '1': add_entry()
-        elif choice == '2': view_log()
-        elif choice == '3': run_quiz()
-        elif choice == '4': break
+        
+        if choice == '1':
+            add_entry()
+        elif choice == '2':
+            run_quiz()
+        elif choice == '3':
+            print("Tawa pona! (Goodbye!)")
+            break
 
 if __name__ == "__main__":
     main()

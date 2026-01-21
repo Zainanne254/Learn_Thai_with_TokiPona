@@ -6,5 +6,43 @@
         "thai": "นอน",
         "romanization": "non",
         "fails": 0
+    },
+    {
+        "toki_pona": "toki",
+        "thai": "พูด",
+        "romanization": "phût",
+        "sentences": [
+            {
+                "tp_s": "mi toki",
+                "th_s": "ฉันพูด",
+                "breakdown": "mi (I) + toki (speak)",
+                "english": "I speak"
+            },
+            {
+                "tp_s": "sina toki pona.",
+                "th_s": "คุณพูดดี",
+                "breakdown": "คุณ (you) + พูด (speak) + ดี (good)",
+                "english": "You speak well."
+            },
+            {
+                "tp_s": "mi toki tawa sina.",
+                "th_s": "ฉันพูดกับคุณ",
+                "breakdown": "ฉัน (I) + พูด (speak) + กับ (with/to) + คุณ (you)",
+                "english": "I am taking to you."
+            },
+            {
+                "tp_s": "toki ni li musi.",
+                "th_s": "การพูดนี้สนุก",
+                "breakdown": "การพูด (talking) + นี้ (this) + สนุก (fun)",
+                "english": "This conversation is fun."
+            },
+            {
+                "tp_s": "sina toki e seme?",
+                "th_s": "คุณพูดว่าอะไร",
+                "breakdown": "คุณ (you) + พูด (speak) + ว่า (that/word) + อะไร (what)",
+                "english": "คุณ (you) + พูด (speak) + ว่า (that/word) + อะไร (what)"
+            }
+        ],
+        "fails": 0
     }
 ]
