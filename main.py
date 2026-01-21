@@ -14,27 +14,38 @@ import numpy as np
 # Initialize Speaker
 pygame.mixer.init()
 DATA_FILE = "my_language_log.json"
-import numpy as np # Add this at the very top of your file!
+
+# --- 1. AUDIO & RECORDING TOOLS ---
 
 def record_user(filename="user_attempt.wav", duration=4):
+    """Records voice and converts to 16-bit PCM so the AI can read it."""
     fs = 44100  
     print(f"🎤 RECORDING... (Speak for {duration}s)")
-    # Record as float32 initially
     myrecording = sd.rec(int(duration * fs), samplerate=fs, channels=1)
     sd.wait()  
     
-    # --- THE FIX: Convert float32 to int16 (PCM) ---
-    # This prevents the "unknown format: 3" error
+    # THE AI FIX: Scale and convert to int16 (Format 1)
     audio_int16 = (myrecording * 32767).astype(np.int16)
-    
     write(filename, fs, audio_int16) 
-    print("✅ Recording stopped and saved as PCM.")
-    
+    print("✅ Recording saved in AI-ready format.")
+
+def speak_thai(text):
+    """Plays native Thai audio using gTTS."""
+    try:
+        tts = gTTS(text=text, lang='th')
+        tts.save("temp_voice.mp3")
+        pygame.mixer.music.load("temp_voice.mp3")
+        pygame.mixer.music.play()
+        while pygame.mixer.music.get_busy(): time.sleep(0.1)
+        pygame.mixer.music.unload()
+    except Exception as e: print(f"🔊 Voice Error: {e}")
+
+# --- 2. DATA MANAGEMENT ---
+
 def load_data():
     if os.path.exists(DATA_FILE):
         with open(DATA_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
-        # Auto-fix: Ensure every entry has a timestamp and sentences list
         for entry in data:
             if 'timestamp' not in entry:
                 entry['timestamp'] = datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -49,25 +60,35 @@ def save_data(data):
     with open(DATA_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=4)
 
-def speak_thai(text):
-    try:
-        tts = gTTS(text=text, lang='th')
-        tts.save("temp_voice.mp3")
-        pygame.mixer.music.load("temp_voice.mp3")
-        pygame.mixer.music.play()
-        while pygame.mixer.music.get_busy(): time.sleep(0.1)
-        pygame.mixer.music.unload()
-    except Exception as e: print(f"🔊 Voice Error: {e}")
+# --- 3. MAIN FEATURES ---
 
+def view_log():
+    """Shows all sentences with an ID. Enter ID to play audio."""
+    data = load_data()
+    if not data: return print("Log is empty!")
 
-def play_recorded_audio(filename="user_attempt.wav"):
-    pygame.mixer.music.load(filename)
-    pygame.mixer.music.play()
-    while pygame.mixer.music.get_busy(): time.sleep(0.1)
-    pygame.mixer.music.unload()
+    all_sentences = []
+    print(f"\n{'ID' : <3} | {'TOKI PONA' : <15} | {'THAI SCRIPT'}")
+    print("-" * 55)
 
-# --- THE ELITE QUIZ (Added back in!) ---
+    counter = 1
+    for entry in data:
+        for s in entry.get('sentences', []):
+            print(f"{counter:<3} | {s['tp_s']:<15} | {s['th_s']}")
+            all_sentences.append(s['th_s'])
+            counter += 1
+
+    choice = input("\nEnter ID to PLAY audio (or press Enter to go back): ")
+    if choice.isdigit():
+        idx = int(choice) - 1
+        if 0 <= idx < len(all_sentences):
+            print(f"🔊 Playing sentence #{choice}...")
+            speak_thai(all_sentences[idx])
+        else:
+            print("❌ Number not found.")
+
 def run_quiz():
+    """The Elite Quiz: Records voice and uses AI to check pronunciation."""
     data = load_data()
     if not data: return print("Empty log!")
     
@@ -77,47 +98,37 @@ def run_quiz():
 
     print(f"\n--- ELITE AUTO-GRADE QUIZ ---")
     print(f"English: {s['english']}")
-    
-    # 1. Native Audio
     speak_thai(s['th_s'])
     
-    # 2. Record User
     filename = f"rec_{word_entry['toki_pona']}_{datetime.now().strftime('%H%M%S')}.wav"
-    input("Press Enter to Record and get graded...")
+    input("Press Enter to Record...")
     record_user(filename)
     
-    # 3. AI Comparison
     print("\n🤖 AI is analyzing your pronunciation...")
     recognizer = sr.Recognizer()
-    with sr.AudioFile(filename) as source:
-        audio = recognizer.record(source)
-        try:
-            # Tell the AI to listen specifically for Thai
+    try:
+        with sr.AudioFile(filename) as source:
+            audio = recognizer.record(source)
             user_text = recognizer.recognize_google(audio, language='th-TH')
             print(f"AI heard: {user_text}")
             
             if user_text == s['th_s']:
                 score = 100
-                print("🏆 PERFECT! AI matched your voice to the text exactly!")
+                print("🏆 PERFECT!")
             else:
-                # Basic similarity check
-                score = 50 # Partial credit for being understood
-                print(f"✅ AI understood you, but it wasn't a perfect match.")
+                score = 50 
+                print(f"✅ AI understood, but try again for a perfect match.")
                 print(f"Expected: {s['th_s']}")
-                
-        except sr.UnknownValueError:
-            score = 0
-            print("❌ AI could not understand your Thai. Try speaking clearer!")
-        except sr.RequestError:
-            score = 0
-            print("🌐 Connection error with AI grading.")
+    except:
+        score = 0
+        print("❌ AI could not understand. speak clearer!")
 
-    # 4. History Update
     if 'history' not in word_entry: word_entry['history'] = []
     word_entry['history'].append({"date": datetime.now().strftime("%Y-%m-%d"), "score": score})
     save_data(data)
 
-# --- MANAGEMENT TOOLS ---
+# --- 4. MANAGEMENT TOOLS ---
+
 def add_entry():
     tp_word = input("\n[Word] Toki Pona: ")
     th_word = input("[Word] Thai Script: ")
@@ -125,7 +136,7 @@ def add_entry():
     sentences = []
     print(f"\n--- Enter 5 Sentences for '{tp_word}' ---")
     for i in range(1, 6):
-        print(f"\nSENTENCE {i}:")
+        print(f"SENTENCE {i}:")
         tp_s = input("  Toki Pona: ")
         th_s = input("  Thai Script: ")
         breakdown = input("  Breakdown: ")
@@ -134,14 +145,10 @@ def add_entry():
     
     data = load_data()
     data.append({
-        "toki_pona": tp_word, 
-        "thai": th_word, 
-        "romanization": rom, 
-        "sentences": sentences, 
-        "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M")
+        "toki_pona": tp_word, "thai": th_word, "romanization": rom, 
+        "sentences": sentences, "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M")
     })
     save_data(data)
-    speak_thai(th_word)
 
 def edit_entry():
     data = load_data()
@@ -162,13 +169,6 @@ def edit_entry():
             return
     print("❌ Word not found.")
 
-def view_log():
-    data = load_data()
-    for entry in data:
-        print(f"\n{entry['toki_pona'].upper()} | Learnt: {entry.get('timestamp')}")
-        for s in entry.get('sentences', []):
-            print(f"  - {s['tp_s']} -> {s['th_s']} ({s['english']})")
-
 def show_glossary():
     data = load_data()
     print(f"\n{'DATE':<12} | {'TOKI PONA':<12} | {'THAI'}")
@@ -177,11 +177,12 @@ def show_glossary():
         date = entry.get('timestamp', 'N/A').split(' ')[0]
         print(f"{date:<12} | {entry['toki_pona']:<12} | {entry['thai']}")
 
-# --- MAIN LOOP ---
+# --- 5. THE START BUTTON ---
+
 def main():
     while True:
         print("\n" + "="*40)
-        print("1. Add | 2. Quiz | 3. Log | 4. Glossary | 5. Edit | 6. Exit")
+        print("1. Add | 2. Quiz | 3. Log & Play | 4. Glossary | 5. Edit | 6. Exit")
         choice = input("Select: ")
         if choice == '1': add_entry()
         elif choice == '2': run_quiz()
