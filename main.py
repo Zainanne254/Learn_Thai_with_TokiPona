@@ -9,12 +9,27 @@ from gtts import gTTS
 import pygame
 import shutil
 import speech_recognition as sr
-
+import numpy as np
 
 # Initialize Speaker
 pygame.mixer.init()
 DATA_FILE = "my_language_log.json"
+import numpy as np # Add this at the very top of your file!
 
+def record_user(filename="user_attempt.wav", duration=4):
+    fs = 44100  
+    print(f"🎤 RECORDING... (Speak for {duration}s)")
+    # Record as float32 initially
+    myrecording = sd.rec(int(duration * fs), samplerate=fs, channels=1)
+    sd.wait()  
+    
+    # --- THE FIX: Convert float32 to int16 (PCM) ---
+    # This prevents the "unknown format: 3" error
+    audio_int16 = (myrecording * 32767).astype(np.int16)
+    
+    write(filename, fs, audio_int16) 
+    print("✅ Recording stopped and saved as PCM.")
+    
 def load_data():
     if os.path.exists(DATA_FILE):
         with open(DATA_FILE, "r", encoding="utf-8") as f:
@@ -44,14 +59,6 @@ def speak_thai(text):
         pygame.mixer.music.unload()
     except Exception as e: print(f"🔊 Voice Error: {e}")
 
-# --- AUDIO RECORDING TOOLS ---
-def record_user(filename="user_attempt.wav", duration=4):
-    fs = 44100  
-    print(f"🎤 RECORDING... (Speak for {duration}s)")
-    myrecording = sd.rec(int(duration * fs), samplerate=fs, channels=1)
-    sd.wait()  
-    write(filename, fs, myrecording)
-    print("✅ Recording stopped.")
 
 def play_recorded_audio(filename="user_attempt.wav"):
     pygame.mixer.music.load(filename)
