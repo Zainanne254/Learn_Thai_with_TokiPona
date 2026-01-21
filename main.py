@@ -118,43 +118,79 @@ def view_log():
     root.mainloop()
 
 def run_quiz():
-    """The Elite Quiz: Records voice and uses AI to check pronunciation."""
     data = load_data()
     if not data: return print("Empty log!")
     
     word_entry = random.choice(data)
-    if not word_entry.get('sentences'): return print("No sentences found.")
+    if not word_entry.get('sentences'): return
     s = random.choice(word_entry['sentences'])
 
-    print(f"\n--- ELITE AUTO-GRADE QUIZ ---")
-    print(f"English: {s['english']}")
-    speak_thai(s['th_s'])
+    print(f"\n" + "★"*30)
+    print(f"CHALLENGE: {s['english']}")
+    print("★"*30)
     
-    filename = f"rec_{word_entry['toki_pona']}_{datetime.now().strftime('%H%M%S')}.wav"
-    input("Press Enter to Record...")
-    record_user(filename)
-    
-    print("\n🤖 AI is analyzing your pronunciation...")
-    recognizer = sr.Recognizer()
-    try:
-        with sr.AudioFile(filename) as source:
-            audio = recognizer.record(source)
-            user_text = recognizer.recognize_google(audio, language='th-TH')
-            print(f"AI heard: {user_text}")
-            
-            if user_text == s['th_s']:
-                score = 100
-                print("🏆 PERFECT!")
-            else:
-                score = 50 
-                print(f"✅ AI understood, but try again for a perfect match.")
-                print(f"Expected: {s['th_s']}")
-    except:
-        score = 0
-        print("❌ AI could not understand. speak clearer!")
+    print("Choose your mode:")
+    print("1. 🎤 Voice (AI Pronunciation)")
+    print("2. ⌨️ Typing (Thai Script Mastery)")
+    print("3. 👁️ Reading (Listen & Identify)")
+    mode = input("Select (1-3): ")
 
+    if mode == '1':
+        # --- VOICE MODE ---
+        speak_thai(s['th_s'])
+        filename = f"rec_{int(time.time())}.wav"
+        input("Press Enter to Record...")
+        record_user(filename)
+        
+        print("🤖 AI Analyzing...")
+        recognizer = sr.Recognizer()
+        try:
+            with sr.AudioFile(filename) as source:
+                audio = recognizer.record(source)
+                user_text = recognizer.recognize_google(audio, language='th-TH')
+                print(f"AI Heard: {user_text}")
+                if user_text == s['th_s']:
+                    print("🏆 PERFECT!")
+                else:
+                    print(f"✅ Close! Expected: {s['th_s']}")
+        except:
+            print("❌ AI couldn't understand.")
+
+    elif mode == '2':
+        # TYPING MODE
+        print(f"\nTP Context: {s['tp_s']}")
+        print(f"English: {s['english']}")
+        
+        user_input = ""
+        while not user_input: # This prevents the "empty" error
+            print("\nType the Thai script (or type 'skip'):")
+            user_input = input("> ").strip()
+            if not user_input:
+                print("⚠️ You didn't type anything! Switch to Thai and try again.")
+        
+        if user_input.lower() == 'skip':
+            print("Skipped.")
+            score = 0
+        elif user_input == s['th_s']:
+            print("🏆 Correct! Typing mastery increased.")
+            score = 100
+        else:
+            print(f"❌ Not quite.")
+            print(f"Expected: {s['th_s']}")
+            print(f"You wrote: {user_input}")
+            score = 0
+
+    elif mode == '3':
+        # --- READING/LISTENING MODE ---
+        # It plays the sound, and you have to confirm you understood the breakdown
+        speak_thai(s['th_s'])
+        print(f"\nBreakdown: {s['breakdown']}")
+        input("\nRead it aloud and press Enter when you've mastered the structure...")
+        print("⭐ Mastery point added!")
+
+    # Save progress regardless of mode
     if 'history' not in word_entry: word_entry['history'] = []
-    word_entry['history'].append({"date": datetime.now().strftime("%Y-%m-%d"), "score": score})
+    word_entry['history'].append({"date": str(datetime.now()), "mode": mode})
     save_data(data)
 
 # --- 4. MANAGEMENT TOOLS ---
